@@ -1,0 +1,43 @@
+name: APK Olustur
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, master]
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 17 }
+      - name: Dosyalari hazirla
+        run: |
+          if [ -d kxanaep-app ]; then cp -r kxanaep-app/. . ; fi
+          mkdir -p www
+          cp -f index.html sw.js manifest.webmanifest icon-192.png icon-512.png www/ 2>/dev/null || true
+          cat > capacitor.config.json <<'EOF'
+          {"appId":"com.kxanaep.proquality","appName":"Kxanaep Pro Quality","webDir":"www","android":{"allowMixedContent":false},"backgroundColor":"#0a0b11"}
+          EOF
+      - run: npm install
+      - run: npx cap add android
+      - name: Ikon
+        run: |
+          cd android/app/src/main/res
+          rm -rf mipmap-anydpi-v26
+          for d in mipmap-mdpi mipmap-hdpi mipmap-xhdpi mipmap-xxhdpi mipmap-xxxhdpi; do
+            cp $GITHUB_WORKSPACE/www/icon-192.png $d/ic_launcher.png
+            cp $GITHUB_WORKSPACE/www/icon-192.png $d/ic_launcher_round.png
+            cp $GITHUB_WORKSPACE/www/icon-192.png $d/ic_launcher_foreground.png
+          done
+      - run: npx cap sync android
+      - run: cd android && chmod +x gradlew && ./gradlew assembleDebug
+      - run: cp android/app/build/outputs/apk/debug/app-debug.apk Kxanaep-Pro-Quality.apk
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v1.${{ github.run_number }}
+          name: Kxanaep Pro Quality v1.${{ github.run_number }}
+          files: Kxanaep-Pro-Quality.apk
